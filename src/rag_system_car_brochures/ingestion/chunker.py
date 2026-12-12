@@ -28,6 +28,12 @@ def load_docs(brochures_to_load, input_dir):
     ]
     documents.sort(key=lambda d: d.metadata["source"])
 
+    if len(documents) == 0:
+        version_num = str(input_dir).split("/")[-1]
+        raise ValueError(
+            f"No documents found to load for: {brochures_to_load} in version: {version_num}"
+        )
+
     return documents
 
 
@@ -100,6 +106,8 @@ class DocumentChunker:
             source_path = Path(doc.metadata["source"])
             brochure_id = source_path.parts[-2]  # TODO replace logic with Path
             manifest_brochure = self.manifest[self.manifest["id"] == brochure_id]
+            if len(manifest_brochure) != 1:
+                raise ValueError(f"Brochure '{brochure_id}' not found in manifest")
             page_number = int(source_path.stem.replace("page_", ""))
 
             chunks = self.splitter.split_text(doc.page_content)
