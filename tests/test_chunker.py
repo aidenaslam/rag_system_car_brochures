@@ -161,7 +161,7 @@ def test_load_docs_no_documents_raises_error(tmp_path):
 
 def test_splitter():
     """test the markdown splitter"""
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
     text = "# Section 1\n\n Information 1\n\n # Section 2\n\n Information 2"
     sections = splitter.split_text(text)
     assert len(sections) == 2
@@ -177,7 +177,7 @@ def test_create_chunks_multiple_brochures(
     """test to create chunks from multiple markdown files"""
     input_dir, _ = markdown_files
     documents = chunker.load_docs("all", input_dir)
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
     chunks = DocumentChunker(splitter, manifest_brochure).create_chunks(documents)
 
     assert len(chunks) == len(expected_chunks)
@@ -200,7 +200,7 @@ def test_create_chunks_brochure_not_in_manifest_raises_error(
     """test that a ValueError is raised when a brochure ID is not in the manifest"""
     input_dir, brochure_name = markdown_files
     documents = chunker.load_docs(brochure_name, input_dir)
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
     manifest = manifest_brochure[manifest_brochure["id"] != brochure_name]
 
     with pytest.raises(
@@ -215,7 +215,7 @@ def test_create_chunks_duplicate_brochure_in_manifest_raises_error(
     """test that a ValueError is raised when a brochure ID is duplicated in the manifest"""
     input_dir, brochure_name = markdown_files
     documents = chunker.load_docs(brochure_name, input_dir)
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
     manifest = pd.concat([manifest_brochure, manifest_brochure])
 
     with pytest.raises(
@@ -236,7 +236,7 @@ def test_create_chunks_unexpected_filename_raises_error(
     file_path.parent.mkdir()
     file_path.write_text("# Section 1\n\n Information 1")
     documents = chunker.load_docs(brochure_name, tmp_path)
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
 
     with pytest.raises(ValueError, match=f"Unexpected filename '.*{file_name}'"):
         DocumentChunker(splitter, manifest_brochure).create_chunks(documents)

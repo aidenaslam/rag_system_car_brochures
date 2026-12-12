@@ -54,12 +54,12 @@ def test_prepare_chunk_for_gemini_embedding(sample_chunk):
     assert result.startswith("title: Toyota Corolla | text:")
 
 
-def test_embed_chunk_gemini_langchain(sample_chunk):
+def test_embed_chunks(sample_chunk):
     """Test using a deterministic fake embedding for gemini embedder"""
     embedder = GeminiEmbedder(
         sample_chunk, embeddings=DeterministicFakeEmbedding(size=3072)
     )
-    all_embeddings = embedder.embed_chunk_gemini_langchain()
+    all_embeddings = embedder.embed_chunks()
 
     assert len(all_embeddings) == 2
     assert len(all_embeddings[0]) == 3072
@@ -135,7 +135,7 @@ def test_save_chunks_json(tmp_path, sample_chunk):
     embedder_instance = embedder.GeminiEmbedder(
         sample_chunk, embeddings=DeterministicFakeEmbedding(size=3072)
     )
-    _ = embedder_instance.embed_chunk_gemini_langchain()
+    _ = embedder_instance.embed_chunks()
 
     output_dir = tmp_path
     embedder.save_chunks_json(embedder_instance.chunks, output_dir / "chunk_data.json")
@@ -148,7 +148,7 @@ def test_load_chunks_json(tmp_path, sample_chunk):
     embedder_instance = embedder.GeminiEmbedder(
         sample_chunk, embeddings=DeterministicFakeEmbedding(size=3072)
     )
-    _ = embedder_instance.embed_chunk_gemini_langchain()
+    _ = embedder_instance.embed_chunks()
     output_dir = tmp_path / "chunk_data.json"
     embedder.save_chunks_json(embedder_instance.chunks, output_dir)
     result = embedder.load_chunks_json(output_dir)

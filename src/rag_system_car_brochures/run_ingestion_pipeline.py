@@ -32,14 +32,14 @@ def run_ingestion(version_num, brochures_to_load="all"):
     print(f"No. of documents loaded: {len(documents)}")
 
     print("Creating Chunks")
-    splitter = chunker.split_documents_markdown()
+    splitter = chunker.create_markdown_splitter()
     document_chunker = DocumentChunker(splitter, manifest_df)
     chunks = document_chunker.create_chunks(documents)
     print(f"No. of chunks created: {len(chunks)}")
 
     print("Embedding Chunks")
     embedder_instance = GeminiEmbedder(chunks)
-    embeddings = embedder_instance.embed_chunk_gemini_langchain()
+    embeddings = embedder_instance.embed_chunks()
     print(f"No. of embeddings created: {len(embeddings)}")
 
     print("Creating FAISS Index")

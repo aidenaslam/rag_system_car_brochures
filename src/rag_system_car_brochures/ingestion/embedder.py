@@ -165,7 +165,7 @@ class GeminiEmbedder:
             title = "none"
         return f"title: {title} | text: {content}"
 
-    def embed_chunk_gemini_langchain(self) -> list[np.ndarray]:
+    def embed_chunks(self) -> list[np.ndarray]:
         """Embed chunks using Gemini via LangChain."""
         for chunk in self.chunks:
             title_for_model = (

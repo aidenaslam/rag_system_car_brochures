@@ -38,7 +38,7 @@ def load_docs(brochures_to_load, input_dir):
     return documents
 
 
-def split_documents_markdown():
+def create_markdown_splitter():
     """Create a splitter that splits markdown on its headers."""
     # Chunk Documents using Markdown Splitter
     headers_to_split_on = [
