@@ -106,8 +106,13 @@ class DocumentChunker:
             source_path = Path(doc.metadata["source"])
             brochure_id = source_path.parts[-2]  # TODO replace logic with Path
             manifest_brochure = self.manifest[self.manifest["id"] == brochure_id]
-            if len(manifest_brochure) != 1:
+            if len(manifest_brochure) == 0:
                 raise ValueError(f"Brochure '{brochure_id}' not found in manifest")
+            if len(manifest_brochure) > 1:
+                raise ValueError(
+                    f"Brochure '{brochure_id}' appears {len(manifest_brochure)} times "
+                    "in manifest, expected 1"
+                )
             page_number = int(source_path.stem.replace("page_", ""))
 
             chunks = self.splitter.split_text(doc.page_content)

@@ -207,3 +207,18 @@ def test_create_chunks_brochure_not_in_manifest_raises_error(
         ValueError, match=f"Brochure '{brochure_name}' not found in manifest"
     ):
         DocumentChunker(splitter, manifest).create_chunks(documents)
+
+
+def test_create_chunks_duplicate_brochure_in_manifest_raises_error(
+    manifest_brochure, markdown_files
+):
+    """test that a ValueError is raised when a brochure ID is duplicated in the manifest"""
+    input_dir, brochure_name = markdown_files
+    documents = chunker.load_docs(brochure_name, input_dir)
+    splitter = chunker.split_documents_markdown()
+    manifest = pd.concat([manifest_brochure, manifest_brochure])
+
+    with pytest.raises(
+        ValueError, match=f"Brochure '{brochure_name}' appears 2 times in manifest"
+    ):
+        DocumentChunker(splitter, manifest).create_chunks(documents)
