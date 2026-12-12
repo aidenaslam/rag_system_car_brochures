@@ -1,4 +1,4 @@
-"""Module containing functions for loading, splitting, and saving document chunks"""
+"""Module for loading brochure markdown files and splitting them into chunks."""
 
 import re
 from pathlib import Path
@@ -10,7 +10,7 @@ from langchain_text_splitters import MarkdownHeaderTextSplitter
 
 
 def load_docs(brochures_to_load, input_dir):
-    """function to load brochure markdown files"""
+    """Load brochure markdown files."""
     if brochures_to_load == "all":
         glob_pattern = "**"
     else:
@@ -39,7 +39,7 @@ def load_docs(brochures_to_load, input_dir):
 
 
 def split_documents_markdown():
-    """function to create markdown splitter"""
+    """Create a splitter that splits markdown on its headers."""
     # Chunk Documents using Markdown Splitter
     headers_to_split_on = [
         ("#", "header_1"),
@@ -100,6 +100,7 @@ class DocumentChunker:
 
     def create_chunks(self, documents: list[Document]) -> list[Document]:
         """Create chunks for the documents using the provided splitter and manifest.
+
         Each chunk will have metadata added based on the brochure information.
         """
         document_chunks = []

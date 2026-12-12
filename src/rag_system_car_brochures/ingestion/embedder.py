@@ -9,9 +9,7 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 
 def load_chunks_json(path):
-    """
-    Loads chunk data saved as JSON already processed
-    """
+    """Load saved chunks from JSON, keyed by their integer position."""
     with open(f"{path}", "r", encoding="utf-8") as file:
         chunk_data_json = json.load(file)
 
@@ -20,7 +18,7 @@ def load_chunks_json(path):
 
 
 def save_chunks_json(document_chunks, output_path):
-    """save chunked documents to json"""
+    """Save chunked documents to JSON."""
     chunks_json = {}
     for i, chunk in enumerate(document_chunks):
         chunks_json[i] = {
@@ -162,6 +160,7 @@ class GeminiEmbedder:
     def prepare_chunk_for_gemini_embedding(
         content: str, title: str | None = None
     ) -> str:
+        """Format a chunk's text and title as a Gemini document prompt."""
         if title is None:
             title = "none"
         return f"title: {title} | text: {content}"
@@ -193,9 +192,7 @@ class GeminiEmbedder:
     def check_normal_embeddings_langchain(
         embeddings: list[np.ndarray], tolerance: float = 0.02
     ) -> None:
-        """
-        Check if embeddings are normalized.
-        """
+        """Raise an error if any embedding is not normalised."""
         for embedding in embeddings:
             vector = np.asarray(embedding, dtype=np.float32)
             norm = np.linalg.norm(vector)
@@ -206,7 +203,10 @@ class GeminiEmbedder:
 
 
 class FaissIndex:
+    """FAISS inner-product index over chunk embeddings."""
+
     def __init__(self, index: faiss.Index, embeddings: list[np.ndarray] | None = None):
+        """Initialize the FAISS index class."""
         self.index = index
         self.embeddings = embeddings  # may be None if loaded from disk
 
