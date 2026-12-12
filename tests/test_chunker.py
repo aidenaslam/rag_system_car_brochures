@@ -148,6 +148,17 @@ def test_load_docs_all_documents_raises_error(markdown_files):
         documents[2]
 
 
+def test_load_docs_no_documents_raises_error(tmp_path):
+    """test that a ValueError is raised when no documents are found"""
+    input_dir = tmp_path / "v1"
+    input_dir.mkdir()
+    with pytest.raises(
+        ValueError,
+        match="No documents found to load for: missing_brochure in version: v1",
+    ):
+        chunker.load_docs("missing_brochure", input_dir)
+
+
 def test_splitter():
     """test the markdown splitter"""
     splitter = chunker.split_documents_markdown()
@@ -181,3 +192,18 @@ def test_create_chunks_multiple_brochures(
         assert chunk.metadata["page"] == exp["page"]
         assert chunk.metadata["chunk_index"] == exp["chunk_index"]
         assert chunk.metadata["chunk_id"] == exp["chunk_id"]
+
+
+def test_create_chunks_brochure_not_in_manifest_raises_error(
+    manifest_brochure, markdown_files
+):
+    """test that a ValueError is raised when a brochure ID is not in the manifest"""
+    input_dir, brochure_name = markdown_files
+    documents = chunker.load_docs(brochure_name, input_dir)
+    splitter = chunker.split_documents_markdown()
+    manifest = manifest_brochure[manifest_brochure["id"] != brochure_name]
+
+    with pytest.raises(
+        ValueError, match=f"Brochure '{brochure_name}' not found in manifest"
+    ):
+        DocumentChunker(splitter, manifest).create_chunks(documents)
