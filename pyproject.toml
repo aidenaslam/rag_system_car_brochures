@@ -30,3 +30,12 @@ dev = [
     "pycln>=2.6.0",
     "pylint>=4.1.2",
 ]
+
+[tool.ruff.lint]
+extend-select = ["D", "N"]  # docstrings, naming
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]  # test names already describe the test
