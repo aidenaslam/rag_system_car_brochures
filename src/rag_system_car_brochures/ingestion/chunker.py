@@ -1,5 +1,6 @@
 """Module containing functions for loading, splitting, and saving document chunks"""
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -113,7 +114,13 @@ class DocumentChunker:
                     f"Brochure '{brochure_id}' appears {len(manifest_brochure)} times "
                     "in manifest, expected 1"
                 )
-            page_number = int(source_path.stem.replace("page_", ""))
+            match = re.fullmatch(r"page_(\d+)", source_path.stem)
+            if match is None:
+                raise ValueError(
+                    f"Unexpected filename '{source_path}', "
+                    "expected format 'page_NNN.md'"
+                )
+            page_number = int(match.group(1))
 
             chunks = self.splitter.split_text(doc.page_content)
 

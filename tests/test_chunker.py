@@ -222,3 +222,21 @@ def test_create_chunks_duplicate_brochure_in_manifest_raises_error(
         ValueError, match=f"Brochure '{brochure_name}' appears 2 times in manifest"
     ):
         DocumentChunker(splitter, manifest).create_chunks(documents)
+
+
+@pytest.mark.parametrize(
+    "file_name", ["notes.md", "page_001 copy.md", "page_001_002.md"]
+)
+def test_create_chunks_unexpected_filename_raises_error(
+    manifest_brochure, tmp_path, file_name
+):
+    """test that a ValueError naming the file is raised for unexpected filenames"""
+    brochure_name = "test_1_modelx_v1"
+    file_path = tmp_path / brochure_name / file_name
+    file_path.parent.mkdir()
+    file_path.write_text("# Section 1\n\n Information 1")
+    documents = chunker.load_docs(brochure_name, tmp_path)
+    splitter = chunker.split_documents_markdown()
+
+    with pytest.raises(ValueError, match=f"Unexpected filename '.*{file_name}'"):
+        DocumentChunker(splitter, manifest_brochure).create_chunks(documents)
