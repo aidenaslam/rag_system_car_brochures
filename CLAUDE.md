@@ -20,6 +20,11 @@ uv run python -m rag_system_car_brochures.run_ingestion_pipeline
 
 **Dependency caveat:** `pyproject.toml` / `uv.lock` declare only `pandas` and `polars`. The code also needs `langchain-community`, `langchain-core`, `langchain-text-splitters`, `langchain-google-genai`, `faiss-cpu`, `python-dotenv`, `numpy`, and `pytest`/`ruff` for development. These are installed in `.venv` but not declared, so `uv sync` (and `uv run`, which syncs first) can remove them. Add them with `uv add` before relying on `uv run`. Until then, use `.venv/bin/python -m pytest`. The dev group lists black/isort/pylint, but ruff (through pre-commit) is the linter actually in use.
 
+## Coding style
+
+- Follow the Google Python Style Guide, except line length, which is 88 (ruff's default).
+- Names should say what the code does: functions start with a verb, no unclear abbreviations.
+
 ## Architecture
 
 The ingestion pipeline (`run_ingestion_pipeline.py`) does these steps:
