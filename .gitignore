@@ -222,3 +222,12 @@ __marimo__/
 
 # pdf
 *.pdf
+
+# data files
+raw_data/
+chunk_data/
+logs/
+markdown_files/
+notebooks/
+retrieval_testing/
+*.txt
