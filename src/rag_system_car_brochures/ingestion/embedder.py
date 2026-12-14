@@ -1,6 +1,7 @@
 """Embedding module for the RAG system handling car brochures."""
 
 import json
+from pathlib import Path
 
 import faiss
 import numpy as np
@@ -101,16 +102,11 @@ class FaissIndex:
         return cls(index)
 
     @classmethod
-    def from_file(cls, file_path: str) -> "FaissIndex":
+    def from_file(cls, file_path: str | Path) -> "FaissIndex":
         """Load an existing index from disk — no embeddings required."""
-        index = faiss.read_index(cls._format_file_path(file_path))
+        index = faiss.read_index(str(file_path))
         print(f"FAISS index loaded from {file_path}")
         return cls(index)
-
-    @staticmethod
-    def _format_file_path(file_path: str) -> str:
-        """Ensure the file path is a string."""
-        return str(file_path)
 
     @staticmethod
     def format_embeddings(embeddings: list[list[float]]) -> np.ndarray:
@@ -124,6 +120,6 @@ class FaissIndex:
         embeddings_array = self.format_embeddings(new_embeddings)
         self.index.add(embeddings_array)
 
-    def save(self, file_path: str) -> None:
+    def save(self, file_path: str | Path) -> None:
         """Save the FAISS index to the specified file path."""
-        faiss.write_index(self.index, self._format_file_path(file_path))
+        faiss.write_index(self.index, str(file_path))
