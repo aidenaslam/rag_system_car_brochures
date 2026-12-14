@@ -18,6 +18,10 @@ class NormalisedFakeEmbedding(DeterministicFakeEmbedding):
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         return (vectors / norms).tolist()
 
+    def embed_query(self, text: str) -> list[float]:
+        """Embed text as a deterministic vector with an L2 norm of 1."""
+        return self.embed_documents([text])[0]
+
 
 @pytest.fixture
 def sample_chunk():
@@ -58,7 +62,7 @@ def test_prepare_chunk_for_gemini_embedding(sample_chunk):
     title_for_model = f"{sample_chunk[0].metadata['car_manufacturer']} {sample_chunk[0].metadata['car_model']}"
 
     result = GeminiEmbedder(
-        embeddings=NormalisedFakeEmbedding(size=3072)
+        embedder_model=NormalisedFakeEmbedding(size=3072)
     ).prepare_chunk_for_gemini_embedding(
         sample_chunk[0].page_content, title=title_for_model
     )
@@ -68,17 +72,21 @@ def test_prepare_chunk_for_gemini_embedding(sample_chunk):
 
 def test_embed_chunks_adds_prefix_once(sample_chunk):
     """Test that embedding the same chunks twice does not repeat the prefix"""
-    embedder = GeminiEmbedder(embeddings=NormalisedFakeEmbedding(size=3072))
-    embedder.embed_chunks(sample_chunk)
-    embedder.embed_chunks(sample_chunk)
+    embedder_instance = GeminiEmbedder(
+        embedder_model=NormalisedFakeEmbedding(size=3072)
+    )
+    embedder_instance.embed_chunks(sample_chunk)
+    embedder_instance.embed_chunks(sample_chunk)
 
     assert sample_chunk[0].page_content.count("title:") == 1
 
 
 def test_embed_chunks(sample_chunk):
     """Test using a deterministic fake embedding for gemini embedder"""
-    embedder = GeminiEmbedder(embeddings=NormalisedFakeEmbedding(size=3072))
-    all_embeddings = embedder.embed_chunks(sample_chunk)
+    embedder_instance = GeminiEmbedder(
+        embedder_model=NormalisedFakeEmbedding(size=3072)
+    )
+    all_embeddings = embedder_instance.embed_chunks(sample_chunk)
 
     assert len(all_embeddings) == 2
     assert len(all_embeddings[0]) == 3072
@@ -87,26 +95,52 @@ def test_embed_chunks(sample_chunk):
 
 def test_embed_chunks_raises_error_when_not_normalised(sample_chunk):
     """Test that embed_chunks rejects embeddings that are not normalised"""
-    embedder = GeminiEmbedder(embeddings=DeterministicFakeEmbedding(size=3072))
+    embedder_instance = GeminiEmbedder(
+        embedder_model=DeterministicFakeEmbedding(size=3072)
+    )
 
     with pytest.raises(ValueError, match="not normalised"):
-        embedder.embed_chunks(sample_chunk)
+        embedder_instance.embed_chunks(sample_chunk)
+
+
+def test_embed_query_embeds_query_with_prefix():
+    """Test that the query is embedded with Gemini's question answering prefix"""
+    model = NormalisedFakeEmbedding(size=3072)
+    query = "How many seats does it have?"
+
+    result = GeminiEmbedder(embedder_model=model).embed_query(query)
+
+    assert result == model.embed_query(f"task: question answering | query: {query}")
+
+
+def test_embed_query_raises_error_when_not_normalised():
+    """Test that embed_query rejects an embedding that is not normalised"""
+    embedder_instance = GeminiEmbedder(
+        embedder_model=DeterministicFakeEmbedding(size=3072)
+    )
+
+    with pytest.raises(ValueError, match="not normalised"):
+        embedder_instance.embed_query("How many seats does it have?")
 
 
 def test_check_normal_embeddings_langchain():
     """Test to check normal embeddings do not raise an error"""
     one_hot = np.zeros(3072)
     one_hot[0] = 1.0
-    embedder = GeminiEmbedder(embeddings=DeterministicFakeEmbedding(size=3072))
-    embedder.check_normal_embeddings_langchain([one_hot])
+    embedder_instance = GeminiEmbedder(
+        embedder_model=DeterministicFakeEmbedding(size=3072)
+    )
+    embedder_instance.check_normal_embeddings_langchain([one_hot])
 
 
 def test_check_normal_embeddings_langchain_raises_error():
     """Test that fake embeddings are not normal"""
-    embedder = GeminiEmbedder(embeddings=DeterministicFakeEmbedding(size=3072))
+    embedder_instance = GeminiEmbedder(
+        embedder_model=DeterministicFakeEmbedding(size=3072)
+    )
 
     with pytest.raises(ValueError, match="Embedding"):
-        embedder.check_normal_embeddings_langchain([np.zeros(3072)])
+        embedder_instance.check_normal_embeddings_langchain([np.zeros(3072)])
 
 
 def test_format_embeddings():
@@ -183,7 +217,7 @@ def test_query_returns_itself_as_top_match():
 def test_save_chunks_json(tmp_path, sample_chunk):
     """Test that chunks are correctly saved to a JSON file"""
     embedder_instance = embedder.GeminiEmbedder(
-        embeddings=NormalisedFakeEmbedding(size=3072)
+        embedder_model=NormalisedFakeEmbedding(size=3072)
     )
     _ = embedder_instance.embed_chunks(sample_chunk)
 
@@ -196,7 +230,7 @@ def test_save_chunks_json(tmp_path, sample_chunk):
 def test_load_chunks_json(tmp_path, sample_chunk):
     """Test that chunks are correctly loaded from a JSON file"""
     embedder_instance = embedder.GeminiEmbedder(
-        embeddings=NormalisedFakeEmbedding(size=3072)
+        embedder_model=NormalisedFakeEmbedding(size=3072)
     )
     _ = embedder_instance.embed_chunks(sample_chunk)
     output_dir = tmp_path / "chunk_data.json"

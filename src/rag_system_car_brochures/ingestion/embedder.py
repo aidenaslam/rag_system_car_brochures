@@ -36,9 +36,9 @@ def save_chunks_json(document_chunks, output_path):
 class GeminiEmbedder:
     """Embedder class for Gemini embeddings."""
 
-    def __init__(self, embeddings: Embeddings):
+    def __init__(self, embedder_model: Embeddings):
         """Initialize the embedder class."""
-        self.embeddings = embeddings
+        self.embedder_model = embedder_model
 
     @staticmethod
     def prepare_chunk_for_gemini_embedding(
@@ -51,6 +51,18 @@ class GeminiEmbedder:
             title = "none"
         return f"title: {title} | text: {content}"
 
+    @staticmethod
+    def prepare_query_for_gemini_embedding(query: str) -> str:
+        """Format a user query as a Gemini retrieval query."""
+        return f"task: question answering | query: {query}"
+
+    def embed_query(self, query: str) -> list[float]:
+        """Embed a user query using Gemini via LangChain."""
+        query_formatted = self.prepare_query_for_gemini_embedding(query)
+        embedding = self.embedder_model.embed_query(query_formatted)
+        self.check_normal_embeddings_langchain([embedding])
+        return embedding
+
     def embed_chunks(self, chunks: list[Document]) -> list[list[float]]:
         """Embed chunks using Gemini via LangChain."""
         for chunk in chunks:
@@ -62,7 +74,7 @@ class GeminiEmbedder:
             )
             chunk.page_content = text_to_embed_prefix
 
-        all_embeddings = self.embeddings.embed_documents(
+        all_embeddings = self.embedder_model.embed_documents(
             [chunk.page_content for chunk in chunks]
         )
 
@@ -123,3 +135,10 @@ class FaissIndex:
     def save(self, file_path: str | Path) -> None:
         """Save the FAISS index to the specified file path."""
         faiss.write_index(self.index, str(file_path))
+
+    def search(
+        self, query_embeddings: list[float], k: int
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Search the FAISS index for the top k matches for the given query embeddings."""
+        query_embeddings = self.format_embeddings([query_embeddings])
+        return self.index.search(query_embeddings, k)
