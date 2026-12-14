@@ -5,7 +5,7 @@ import json
 import faiss
 import numpy as np
 from langchain_core.documents import Document
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_core.embeddings import Embeddings
 
 
 def load_chunks_json(path):
@@ -35,9 +35,8 @@ def save_chunks_json(document_chunks, output_path):
 class GeminiEmbedder:
     """Embedder class for Gemini embeddings."""
 
-    def __init__(self, chunks: list[Document], embeddings=None):
+    def __init__(self, embeddings: Embeddings):
         """Initialize the embedder class."""
-        self.chunks = chunks
         self.embeddings = embeddings
 
     @staticmethod
@@ -45,13 +44,15 @@ class GeminiEmbedder:
         content: str, title: str | None = None
     ) -> str:
         """Format a chunk's text and title as a Gemini document prompt."""
+        if content.startswith("title:"):
+            return content
         if title is None:
             title = "none"
         return f"title: {title} | text: {content}"
 
-    def embed_chunks(self) -> list[np.ndarray]:
+    def embed_chunks(self, chunks: list[Document]) -> list[list[float]]:
         """Embed chunks using Gemini via LangChain."""
-        for chunk in self.chunks:
+        for chunk in chunks:
             title_for_model = (
                 f"{chunk.metadata['car_manufacturer']} {chunk.metadata['car_model']}"
             )
@@ -60,29 +61,25 @@ class GeminiEmbedder:
             )
             chunk.page_content = text_to_embed_prefix
 
-        if self.embeddings is None:
-            self.embeddings = GoogleGenerativeAIEmbeddings(
-                model="gemini-embedding-001",
-                task_type="RETRIEVAL_DOCUMENT",
-            )
-
         all_embeddings = self.embeddings.embed_documents(
-            [chunk.page_content for chunk in self.chunks]
+            [chunk.page_content for chunk in chunks]
         )
+
+        self.check_normal_embeddings_langchain(all_embeddings)
 
         return all_embeddings
 
     @staticmethod
     def check_normal_embeddings_langchain(
-        embeddings: list[np.ndarray], tolerance: float = 0.02
+        embeddings: list[list[float]], tolerance: float = 0.02
     ) -> None:
         """Raise an error if any embedding is not normalised."""
-        for embedding in embeddings:
+        for i, embedding in enumerate(embeddings):
             vector = np.asarray(embedding, dtype=np.float32)
             norm = np.linalg.norm(vector)
             if not np.isclose(norm, 1.0, atol=tolerance):
                 raise ValueError(
-                    f"Embedding {embedding} is not normalised. L2 norm: {norm:.6f}"
+                    f"Embedding {i} is not normalised. L2 norm: {norm:.6f}"
                 )
 
 
