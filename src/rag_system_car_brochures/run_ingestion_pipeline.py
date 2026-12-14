@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 from rag_system_car_brochures.ingestion import chunker, embedder
 from rag_system_car_brochures.ingestion.chunker import DocumentChunker
@@ -38,8 +39,12 @@ def run_ingestion(version_num, brochures_to_load="all"):
     print(f"No. of chunks created: {len(chunks)}")
 
     print("Embedding Chunks")
-    embedder_instance = GeminiEmbedder(chunks)
-    embeddings = embedder_instance.embed_chunks()
+    google_embedder = GoogleGenerativeAIEmbeddings(
+        model="gemini-embedding-001",
+        task_type="RETRIEVAL_DOCUMENT",
+    )
+    embedder_instance = GeminiEmbedder(google_embedder)
+    embeddings = embedder_instance.embed_chunks(chunks)
     print(f"No. of embeddings created: {len(embeddings)}")
 
     print("Creating FAISS Index")
