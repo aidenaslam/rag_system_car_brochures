@@ -125,23 +125,50 @@ def test_faiss_index_from_embeddings_has_correct_count():
     assert faiss_index.index.ntotal == 2
 
 
+def test_from_embeddings_raises_error_when_no_new_embeddings():
+    """Test that creating index from no embeddings raises an error"""
+    with pytest.raises(ValueError, match="Embeddings list is empty."):
+        FaissIndex.from_embeddings([])
+
+
+def test_add_embeddings_raises_error_when_no_new_embeddings_langchain():
+    """Test that adding no new embeddings raises an error for the FAISS index"""
+    embeddings = np.random.rand(2, 3072)
+    faiss_index = FaissIndex.from_embeddings(embeddings)
+
+    with pytest.raises(ValueError, match="No new embeddings provided."):
+        faiss_index.add_embeddings([])
+
+
 def test_faiss_index_from_file(tmp_path):
     """Test that a FAISS index can be saved to and loaded from a file correctly"""
     embeddings = np.random.rand(2, 3072)
     faiss_index = FaissIndex.from_embeddings(embeddings)
-    index_file = str(tmp_path / "index.faiss")
-    faiss_index.save_index(index_file)
+    index_file = tmp_path / "index.faiss"
+    faiss_index.save(index_file)
     loaded_index = FaissIndex.from_file(index_file)
     assert loaded_index.index.ntotal == faiss_index.index.ntotal
 
 
-def test_add_embeddings_to_index_with_existing_embeddings():
+def test_add_embeddings_from_embeddings_increases_count():
     """Test adding embeddings to a FAISS index that already has embeddings"""
     embeddings = np.random.rand(2, 3072)
     faiss_index = FaissIndex.from_embeddings(embeddings)
     new_embeddings = np.random.rand(3, 3072)
-    faiss_index.add_embeddings_to_index(new_embeddings)
+    faiss_index.add_embeddings(new_embeddings)
     assert faiss_index.index.ntotal == 5
+
+
+def test_add_embeddings_from_file_increases_count(tmp_path):
+    """Test adding embeddings to a FAISS index loaded from a file increases the total count"""
+    embeddings = np.random.rand(2, 3072)
+    faiss_index = FaissIndex.from_embeddings(embeddings)
+    index_file = tmp_path / "index.faiss"
+    faiss_index.save(index_file)
+    loaded_index = FaissIndex.from_file(index_file)
+    new_embeddings = np.random.rand(3, 3072)
+    loaded_index.add_embeddings(new_embeddings)
+    assert loaded_index.index.ntotal == 5
 
 
 def test_query_returns_itself_as_top_match():

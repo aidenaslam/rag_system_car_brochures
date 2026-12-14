@@ -86,40 +86,44 @@ class GeminiEmbedder:
 class FaissIndex:
     """FAISS inner-product index over chunk embeddings."""
 
-    def __init__(self, index: faiss.Index, embeddings: list[np.ndarray] | None = None):
+    def __init__(self, index: faiss.Index):
         """Initialize the FAISS index class."""
         self.index = index
-        self.embeddings = embeddings  # may be None if loaded from disk
 
     @classmethod
-    def from_embeddings(cls, embeddings: list[np.ndarray]) -> "FaissIndex":
+    def from_embeddings(cls, embeddings: list[list[float]]) -> "FaissIndex":
         """Build a new index from embeddings."""
+        if not len(embeddings):
+            raise ValueError("Embeddings list is empty.")
         embeddings_array = cls.format_embeddings(embeddings)
         index = faiss.IndexFlatIP(embeddings_array.shape[1])
         index.add(embeddings_array)
-        return cls(index, embeddings_array)
+        return cls(index)
 
     @classmethod
     def from_file(cls, file_path: str) -> "FaissIndex":
         """Load an existing index from disk — no embeddings required."""
-        index = faiss.read_index(file_path)
+        index = faiss.read_index(cls._format_file_path(file_path))
         print(f"FAISS index loaded from {file_path}")
         return cls(index)
 
     @staticmethod
-    def format_embeddings(embeddings: list[np.ndarray]) -> np.ndarray:
-        """Format embeddings as a float32 numpy array."""
-        return np.array([embedding for embedding in embeddings], dtype="float32")
+    def _format_file_path(file_path: str) -> str:
+        """Ensure the file path is a string."""
+        return str(file_path)
 
-    def add_embeddings_to_index(self, new_embeddings: list[np.ndarray]) -> None:
+    @staticmethod
+    def format_embeddings(embeddings: list[list[float]]) -> np.ndarray:
+        """Format embeddings as a float32 numpy array."""
+        return np.asarray(embeddings, dtype="float32")
+
+    def add_embeddings(self, new_embeddings: list[list[float]]) -> None:
         """Add embeddings to the existing FAISS index."""
+        if not len(new_embeddings):
+            raise ValueError("No new embeddings provided.")
         embeddings_array = self.format_embeddings(new_embeddings)
         self.index.add(embeddings_array)
-        if self.embeddings is None:
-            self.embeddings = embeddings_array
-        else:
-            self.embeddings = np.vstack([self.embeddings, embeddings_array])
 
-    def save_index(self, file_path: str) -> None:
+    def save(self, file_path: str) -> None:
         """Save the FAISS index to the specified file path."""
-        faiss.write_index(self.index, str(file_path))
+        faiss.write_index(self.index, self._format_file_path(file_path))

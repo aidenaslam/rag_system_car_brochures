@@ -54,7 +54,7 @@ def run_ingestion(version_num, brochures_to_load="all"):
     print("Save chunks and embeddings")
     output_dir = ROOT / "chunk_data" / f"{version_num}" / f"{brochures_to_load}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    faiss_index.save_index(output_dir / f"faiss_index_{version_num}.index")
+    faiss_index.save(output_dir / f"faiss_index_{version_num}.index")
     embedder.save_chunks_json(chunks, output_dir / f"chunks_{version_num}.json")
 
     print("Process completed")
