@@ -14,11 +14,6 @@ from rag_system_car_brochures.retrieval.dense_retriever import DenseRetriever
 
 ROOT = Path(__file__).resolve().parents[2]
 
-load_dotenv()
-
-if not os.getenv("GOOGLE_API_KEY"):
-    raise RuntimeError("GOOGLE_API_KEY is not set")
-
 
 def evaluate_queries(test_data, list_k, retriever):
     """Score the retriever on every test question at each value of k.
@@ -217,6 +212,10 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k):
 
 def main(version_num, brochures_to_load, list_k):
     """Main entry point for the evaluation process."""
+    load_dotenv()
+    if not os.getenv("GOOGLE_API_KEY"):
+        raise RuntimeError("GOOGLE_API_KEY is not set")
+
     run_evaluation_pipeline(version_num, brochures_to_load, list_k)
 
 
