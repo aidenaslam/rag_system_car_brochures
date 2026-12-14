@@ -113,10 +113,16 @@ def evaluate_queries(test_data, list_k, retriever):
                 .reset_index()
             )
 
-    test_data[f"recall_@{k}"] = round(test_data[f"recall_@{k}"], 3)
-    test_data[f"hit_@{k}"] = test_data[f"hit_@{k}"].astype(int)
-    test_data[f"first_relevant_@{k}"] = test_data[f"first_relevant_@{k}"].astype(int)
-    test_data[f"reciprocal_rank_@{k}"] = round(test_data[f"reciprocal_rank_@{k}"], 3)
+    # Tidy the score columns for every k
+    for k in list_k:
+        test_data[f"recall_@{k}"] = round(test_data[f"recall_@{k}"], 3)
+        test_data[f"hit_@{k}"] = test_data[f"hit_@{k}"].astype(int)
+        test_data[f"first_relevant_@{k}"] = test_data[f"first_relevant_@{k}"].astype(
+            int
+        )
+        test_data[f"reciprocal_rank_@{k}"] = round(
+            test_data[f"reciprocal_rank_@{k}"], 3
+        )
 
     retrieved_chunks_df = pd.concat(all_retrieved_chunks, ignore_index=True)
 
