@@ -54,42 +54,6 @@ def create_markdown_splitter():
     return splitter
 
 
-# def create_chunks(documents, splitter, manifest):
-#     """
-#     """
-#     # For each document create chunks, add metadata, and append to a list
-#     document_chunks = []
-#     for doc in documents:
-#         # Get brochure ID
-#         source_path = Path(doc.metadata["source"])
-#         brochure_id = source_path.parts[-2]
-#         manifest_brochure = manifest[manifest["id"] == brochure_id]
-#         page_number = int(source_path.stem.replace("page_",""))
-
-#         # Create chunks
-#         chunks = (splitter.split_text(doc.page_content))
-
-#         # Add metadata for each chunk
-#         for chunk_index, chunk in enumerate(chunks):
-#             chunk.metadata.update(doc.metadata)
-#             chunk.metadata.update({
-#                 "car_manufacturer": manifest_brochure.car_manufacturer.iloc[0],
-#                 "car_model": manifest_brochure.car_model.iloc[0],
-#                 "brochure_id": brochure_id,
-#                 "version": int(manifest_brochure.version.iloc[0]),
-#                 "page": page_number,
-#                 "chunk_index": chunk_index,
-#                 "chunk_id": (
-#                     f"{brochure_id}_p{page_number:03d}_c{chunk_index:03d}"
-#                 ),
-#             })
-
-#             # Append individual chunks rather than lists of chunks
-#             document_chunks.append(chunk)
-
-#     return document_chunks
-
-
 class DocumentChunker:
     """Class encapsulating document chunking functionality for car brochures."""
 
