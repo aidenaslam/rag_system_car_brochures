@@ -6,7 +6,11 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from rag_system_car_brochures.ingestion import embedder
-from rag_system_car_brochures.ingestion.embedder import FaissIndex, GeminiEmbedder
+from rag_system_car_brochures.ingestion.embedder import (
+    BM25Index,
+    FaissIndex,
+    GeminiEmbedder,
+)
 
 
 class NormalisedFakeEmbedding(DeterministicFakeEmbedding):
@@ -38,7 +42,7 @@ def sample_chunk():
                 "chunk_index": 0,
                 "chunk_id": "toyota_corolla_1_p001_c000",
             },
-            "page_content": "# Vehicle Overview \n\n The car has a total weight of 1500kg",
+            "page_content": "title: Toyota Corolla | text: Vehicle Overview \n\n The car has a total weight of 1500kg",
         },
         {
             "metadata": {
@@ -51,34 +55,10 @@ def sample_chunk():
                 "chunk_index": 1,
                 "chunk_id": "honda_civic_1_p002_c001",
             },
-            "page_content": "# Vehicle Overview \n\n The car has a total weight of 2000kg",
+            "page_content": "title: Honda Civic | text: Vehicle Overview \n\n The car has a total weight of 2000kg",
         },
     ]
     return [Document(**chunk) for chunk in data]
-
-
-def test_prepare_chunk_for_gemini_embedding(sample_chunk):
-    """Test that title and text format is correct for gemini embedder"""
-    title_for_model = f"{sample_chunk[0].metadata['car_manufacturer']} {sample_chunk[0].metadata['car_model']}"
-
-    result = GeminiEmbedder(
-        embedder_model=NormalisedFakeEmbedding(size=3072)
-    ).prepare_chunk_for_gemini_embedding(
-        sample_chunk[0].page_content, title=title_for_model
-    )
-
-    assert result.startswith("title: Toyota Corolla | text:")
-
-
-def test_embed_chunks_adds_prefix_once(sample_chunk):
-    """Test that embedding the same chunks twice does not repeat the prefix"""
-    embedder_instance = GeminiEmbedder(
-        embedder_model=NormalisedFakeEmbedding(size=3072)
-    )
-    embedder_instance.embed_chunks(sample_chunk)
-    embedder_instance.embed_chunks(sample_chunk)
-
-    assert sample_chunk[0].page_content.count("title:") == 1
 
 
 def test_embed_chunks(sample_chunk):
@@ -242,3 +222,77 @@ def test_load_chunks_json(tmp_path, sample_chunk):
     assert result[0]["page_content"].startswith("title: Toyota Corolla | text:")
     assert result[1]["metadata"]["car_manufacturer"] == "Honda"
     assert result[1]["page_content"].startswith("title: Honda Civic | text:")
+
+
+@pytest.fixture
+def bm25_chunks():
+    """Four chunks keyed by position, in the format load_chunks_json returns"""
+    texts = [
+        "The boot holds 450 litres of luggage.",
+        "Privacy glass is fitted to the rear windows.",
+        "Heated front seats and a heated steering wheel.",
+        "Five seats with fabric trim.",
+    ]
+    return {
+        i: {"metadata": {"page": i + 1}, "page_content": text}
+        for i, text in enumerate(texts)
+    }
+
+
+def test_bm25_search_returns_best_match_first(bm25_chunks):
+    """Test that the chunk matching more of the query is ranked higher"""
+    results = BM25Index.from_chunks(bm25_chunks).search("heated seats", k=2)
+
+    assert list(results) == [2, 3]  # Chunk 3 only matches "seats"
+    assert results[2] > results[3]
+
+
+def test_bm25_search_row_ids_match_saved_chunks(tmp_path, bm25_chunks):
+    """Test that a result can be looked up in the saved chunks JSON"""
+    chunks_path = tmp_path / "chunks.json"
+    documents = [Document(**chunk) for chunk in bm25_chunks.values()]
+    embedder.save_chunks_json(documents, chunks_path)
+    chunks_json = embedder.load_chunks_json(chunks_path)
+
+    results = BM25Index.from_chunks(chunks_json).search("privacy glass", k=1)
+
+    best_match = next(iter(results))
+    assert chunks_json[best_match]["metadata"]["page"] == 2
+
+
+def test_bm25_search_gives_same_results_after_save_and_load(tmp_path, bm25_chunks):
+    """Test that an index loaded from disk can be searched like the original"""
+    bm25_index = BM25Index.from_chunks(bm25_chunks)
+    bm25_index.save(tmp_path / "bm25_index")
+    loaded_index = BM25Index.from_file(tmp_path / "bm25_index")
+
+    results = loaded_index.search("heated seats", k=4)
+
+    assert results  # Two empty results would also be equal
+    assert results == bm25_index.search("heated seats", k=4)
+
+
+@pytest.mark.parametrize("query", ["PRIVACY", "window"])
+def test_bm25_search_ignores_case_and_word_endings(bm25_chunks, query):
+    """Test that "PRIVACY" matches "Privacy" and "window" matches "windows" """
+    results = BM25Index.from_chunks(bm25_chunks).search(query, k=1)
+
+    assert list(results) == [1]
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_rows"), [("privacy glass", [1]), ("sunroof", [])]
+)
+def test_bm25_search_leaves_out_chunks_that_do_not_match(
+    bm25_chunks, query, expected_rows
+):
+    """Test that chunks scoring 0 are dropped, even if fewer than k are left"""
+    results = BM25Index.from_chunks(bm25_chunks).search(query, k=4)
+
+    assert list(results) == expected_rows
+
+
+def test_bm25_from_chunks_raises_error_when_no_chunks():
+    """Test that creating an index from no chunks raises an error"""
+    with pytest.raises(ValueError, match="No document chunks provided"):
+        BM25Index.from_chunks({})

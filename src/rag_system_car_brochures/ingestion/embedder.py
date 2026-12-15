@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
+import bm25s
 import faiss
 import numpy as np
+import Stemmer
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
@@ -41,17 +43,6 @@ class GeminiEmbedder:
         self.embedder_model = embedder_model
 
     @staticmethod
-    def prepare_chunk_for_gemini_embedding(
-        content: str, title: str | None = None
-    ) -> str:
-        """Format a chunk's text and title as a Gemini document prompt."""
-        if content.startswith("title:"):
-            return content
-        if title is None:
-            title = "none"
-        return f"title: {title} | text: {content}"
-
-    @staticmethod
     def prepare_query_for_gemini_embedding(query: str) -> str:
         """Format a user query as a Gemini retrieval query."""
         return f"task: question answering | query: {query}"
@@ -65,15 +56,6 @@ class GeminiEmbedder:
 
     def embed_chunks(self, chunks: list[Document]) -> list[list[float]]:
         """Embed chunks using Gemini via LangChain."""
-        for chunk in chunks:
-            title_for_model = (
-                f"{chunk.metadata['car_manufacturer']} {chunk.metadata['car_model']}"
-            )
-            text_to_embed_prefix = self.prepare_chunk_for_gemini_embedding(
-                chunk.page_content, title=title_for_model
-            )
-            chunk.page_content = text_to_embed_prefix
-
         all_embeddings = self.embedder_model.embed_documents(
             [chunk.page_content for chunk in chunks]
         )
@@ -142,3 +124,129 @@ class FaissIndex:
         """Search the FAISS index for the top k matches for the given query embeddings."""
         query_embeddings = self.format_embeddings([query_embeddings])
         return self.index.search(query_embeddings, k)
+
+
+class BM25Index:
+    """BM25 keyword index over the text of brochure chunks.
+
+    Attributes:
+        index: The bm25s index, holding one row per chunk.
+    """
+
+    def __init__(self, index: bm25s.BM25):
+        """Initialize the BM25 index class.
+
+        Args:
+            index: A bm25s index that has already been built or loaded.
+        """
+        self.index = index
+
+    @classmethod
+    def from_chunks(cls, document_chunks: dict[int, dict]) -> "BM25Index":
+        """Build a new index from document chunks.
+
+        Args:
+            document_chunks: Chunks keyed by position, as returned by
+                load_chunks_json. Each needs a "page_content" key.
+
+        Returns:
+            An index whose row ids match the keys of document_chunks.
+
+        Raises:
+            ValueError: If document_chunks is empty.
+        """
+        if not document_chunks:
+            raise ValueError("No document chunks provided.")
+        index = cls._index_chunks(document_chunks)
+        return cls(index)
+
+    @classmethod
+    def from_file(cls, file_path: str | Path) -> "BM25Index":
+        """Load an existing index from disk.
+
+        Args:
+            file_path: Folder the index was saved in.
+
+        Returns:
+            The loaded index.
+        """
+        # With the corpus loaded, bm25s would return chunks instead of row ids
+        index = bm25s.BM25.load(str(file_path), load_corpus=False)
+        return cls(index)
+
+    @staticmethod
+    def _get_corpus(document_chunks: dict[int, dict]) -> list[str]:
+        """Extract the text of each chunk.
+
+        Args:
+            document_chunks: Chunks keyed by position.
+
+        Returns:
+            The text of each chunk, in the same order as document_chunks.
+        """
+        return [chunk["page_content"] for chunk in document_chunks.values()]
+
+    @staticmethod
+    def _index_chunks(document_chunks: dict[int, dict]) -> bm25s.BM25:
+        """Tokenize the chunks and index them with BM25.
+
+        Args:
+            document_chunks: Chunks keyed by position.
+
+        Returns:
+            The bm25s index, holding one row per chunk.
+        """
+        corpus = BM25Index._get_corpus(document_chunks)
+        corpus_tokens = BM25Index.tokenize_text(corpus)
+
+        index = bm25s.BM25(method="lucene", b=0.75, k1=1.5)
+        index.index(corpus_tokens)
+        return index
+
+    @staticmethod
+    def tokenize_text(text: str | list[str]) -> bm25s.tokenization.Tokenized:
+        """Split text into lowercase, stemmed tokens without stop words.
+
+        Chunks and queries must both use this method so that their tokens match.
+
+        Args:
+            text: A single text, or a list of texts.
+
+        Returns:
+            The token ids of each text and the vocabulary they refer to.
+        """
+        stemmer = Stemmer.Stemmer("english")
+        return bm25s.tokenize(text, stopwords="en", stemmer=stemmer)
+
+    def search(self, query: str, k: int) -> dict[int, float]:
+        """Search the index for the chunks that best match a query.
+
+        Chunks that share no words with the query score 0 and are left out, so
+        fewer than k results can be returned.
+
+        Args:
+            query: Text to search for.
+            k: Maximum number of results to return.
+
+        Returns:
+            BM25 scores keyed by row id, with the best match first.
+
+        Raises:
+            ValueError: If k is negative or exceeds the number of chunks.
+        """
+        query_tokens = BM25Index.tokenize_text(query)
+        chunk_indices, chunk_scores = self.index.retrieve(query_tokens, k=k)
+        chunk_scores_dict = {
+            int(idx): float(score)
+            for idx, score in zip(chunk_indices[0], chunk_scores[0])
+            if score > 0
+        }
+        return chunk_scores_dict
+
+    def save(self, file_path: str | Path) -> None:
+        """Save the index to disk, without the chunk text.
+
+        Args:
+            file_path: Folder to save the index in. Created if it does not exist.
+        """
+        self.index.save(str(file_path))

@@ -9,6 +9,15 @@ from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 
 
+def add_title_to_chunk(content: str, title: str | None = None) -> str:
+    """Format a chunk's text and title as a Gemini document prompt."""
+    if content.startswith("title:"):
+        return content
+    if title is None:
+        title = "none"
+    return f"title: {title} | text: {content}"
+
+
 def load_docs(brochures_to_load, input_dir):
     """Load brochure markdown files."""
     if brochures_to_load == "all":
@@ -104,6 +113,12 @@ class DocumentChunker:
                         ),
                     }
                 )
+
+                title_for_model = f"{chunk.metadata['car_manufacturer']} {chunk.metadata['car_model']}"
+                text_to_embed_prefix = add_title_to_chunk(
+                    chunk.page_content, title=title_for_model
+                )
+                chunk.page_content = text_to_embed_prefix
                 document_chunks.append(chunk)
 
         return document_chunks
