@@ -41,15 +41,6 @@ def evaluate_queries(test_data, list_k, retriever):
         query = row.question
         print(f"Scoring test query: {query}")
 
-        # Retrieve once at the largest k. Smaller values of k use the first k rows.
-        question_chunks_df = pd.json_normalize(retriever.retrieve(query, max_k))
-        question_chunks_df["question_id"] = row.question_id
-        question_chunks_df["rank"] = (
-            question_chunks_df["chunk_score"]
-            .rank(ascending=False, method="min")
-            .astype(int)
-        )
-
         cols_to_keep = [
             "question_id",
             "metadata.brochure_id",
@@ -59,6 +50,18 @@ def evaluate_queries(test_data, list_k, retriever):
             "chunk_score",
             "rank",
         ]
+
+        # Retrieve once at the largest k. Smaller values of k use the first k rows.
+        question_chunks_df = pd.json_normalize(retriever.retrieve(query, max_k))
+        if question_chunks_df.empty:
+            # No chunks matched, so the question is scored as a miss
+            question_chunks_df = pd.DataFrame(columns=cols_to_keep)
+        question_chunks_df["question_id"] = row.question_id
+        question_chunks_df["rank"] = (
+            question_chunks_df["chunk_score"]
+            .rank(ascending=False, method="min")
+            .astype(int)
+        )
         question_chunks_df = question_chunks_df[cols_to_keep]
         all_retrieved_chunks.append(question_chunks_df)
 

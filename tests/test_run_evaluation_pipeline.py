@@ -193,6 +193,20 @@ def test_evaluate_queries_gives_equal_scores_the_same_rank(questions):
     assert retrieved_chunks["rank"].tolist() == [1, 1, 3]
 
 
+def test_evaluate_queries_scores_question_with_no_chunks_as_a_miss(questions):
+    """Test that a question that matches no chunks scores 0 instead of failing"""
+    retriever = FakeRetriever({**RETRIEVED_PAGES, "How high is it?": []})
+
+    results, metrics, retrieved_chunks = evaluate_queries(questions, [3], retriever)
+
+    assert results["retrieved_pages_@3"].tolist() == ["", "1;2;7", "1;2;3"]
+    assert results["recall_@3"].tolist() == [0, 1, 0]
+    assert results["hit_@3"].tolist() == [0, 1, 0]
+    assert results["reciprocal_rank_@3"].tolist() == [0, 0.333, 0]
+    assert metrics["mean_hit"].tolist() == [pytest.approx(1 / 3)]
+    assert retrieved_chunks["question_id"].tolist() == [2, 2, 2, 3, 3, 3]
+
+
 def test_evaluate_queries_scores_dense_retriever(questions):
     """Test that the chunks DenseRetriever returns can be scored"""
     # The chunk scores are 5/9, 2/9, 6/9 and 4/9, so pages 3 and 1 match best
