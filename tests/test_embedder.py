@@ -38,7 +38,7 @@ def sample_chunk():
                 "chunk_index": 0,
                 "chunk_id": "toyota_corolla_1_p001_c000",
             },
-            "page_content": "# Vehicle Overview \n\n The car has a total weight of 1500kg",
+            "page_content": "title: Toyota Corolla | text: Vehicle Overview \n\n The car has a total weight of 1500kg",
         },
         {
             "metadata": {
@@ -51,34 +51,10 @@ def sample_chunk():
                 "chunk_index": 1,
                 "chunk_id": "honda_civic_1_p002_c001",
             },
-            "page_content": "# Vehicle Overview \n\n The car has a total weight of 2000kg",
+            "page_content": "title: Honda Civic | text: Vehicle Overview \n\n The car has a total weight of 2000kg",
         },
     ]
     return [Document(**chunk) for chunk in data]
-
-
-def test_prepare_chunk_for_gemini_embedding(sample_chunk):
-    """Test that title and text format is correct for gemini embedder"""
-    title_for_model = f"{sample_chunk[0].metadata['car_manufacturer']} {sample_chunk[0].metadata['car_model']}"
-
-    result = GeminiEmbedder(
-        embedder_model=NormalisedFakeEmbedding(size=3072)
-    ).prepare_chunk_for_gemini_embedding(
-        sample_chunk[0].page_content, title=title_for_model
-    )
-
-    assert result.startswith("title: Toyota Corolla | text:")
-
-
-def test_embed_chunks_adds_prefix_once(sample_chunk):
-    """Test that embedding the same chunks twice does not repeat the prefix"""
-    embedder_instance = GeminiEmbedder(
-        embedder_model=NormalisedFakeEmbedding(size=3072)
-    )
-    embedder_instance.embed_chunks(sample_chunk)
-    embedder_instance.embed_chunks(sample_chunk)
-
-    assert sample_chunk[0].page_content.count("title:") == 1
 
 
 def test_embed_chunks(sample_chunk):

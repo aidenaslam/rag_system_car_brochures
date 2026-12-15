@@ -40,16 +40,16 @@ class GeminiEmbedder:
         """Initialize the embedder class."""
         self.embedder_model = embedder_model
 
-    @staticmethod
-    def prepare_chunk_for_gemini_embedding(
-        content: str, title: str | None = None
-    ) -> str:
-        """Format a chunk's text and title as a Gemini document prompt."""
-        if content.startswith("title:"):
-            return content
-        if title is None:
-            title = "none"
-        return f"title: {title} | text: {content}"
+    # @staticmethod
+    # def prepare_chunk_for_gemini_embedding(
+    #     content: str, title: str | None = None
+    # ) -> str:
+    #     """Format a chunk's text and title as a Gemini document prompt."""
+    #     if content.startswith("title:"):
+    #         return content
+    #     if title is None:
+    #         title = "none"
+    #     return f"title: {title} | text: {content}"
 
     @staticmethod
     def prepare_query_for_gemini_embedding(query: str) -> str:
@@ -65,15 +65,6 @@ class GeminiEmbedder:
 
     def embed_chunks(self, chunks: list[Document]) -> list[list[float]]:
         """Embed chunks using Gemini via LangChain."""
-        for chunk in chunks:
-            title_for_model = (
-                f"{chunk.metadata['car_manufacturer']} {chunk.metadata['car_model']}"
-            )
-            text_to_embed_prefix = self.prepare_chunk_for_gemini_embedding(
-                chunk.page_content, title=title_for_model
-            )
-            chunk.page_content = text_to_embed_prefix
-
         all_embeddings = self.embedder_model.embed_documents(
             [chunk.page_content for chunk in chunks]
         )

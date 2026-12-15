@@ -60,7 +60,7 @@ def expected_chunks():
             "page": 1,
             "chunk_index": 0,
             "chunk_id": "test_1_modelx_v1_p001_c000",
-            "page_content": "# Section 1 for test_1_modelx_v1  \nInformation 1",
+            "page_content": "title: Test_1 Model X | text:",
         },
         {
             "header_1": "Section 2 for test_1_modelx_v1",
@@ -71,7 +71,7 @@ def expected_chunks():
             "page": 1,
             "chunk_index": 1,
             "chunk_id": "test_1_modelx_v1_p001_c001",
-            "page_content": "# Section 2 for test_1_modelx_v1  \nInformation 2",
+            "page_content": "title: Test_1 Model X | text:",
         },
         {
             "header_1": "Section 3 for test_1_modelx_v1",
@@ -82,7 +82,7 @@ def expected_chunks():
             "page": 2,
             "chunk_index": 0,
             "chunk_id": "test_1_modelx_v1_p002_c000",
-            "page_content": "# Section 3 for test_1_modelx_v1  \nInformation 3",
+            "page_content": "title: Test_1 Model X | text:",
         },
         {
             "header_1": "Section 4 for test_1_modelx_v1",
@@ -93,7 +93,7 @@ def expected_chunks():
             "page": 2,
             "chunk_index": 1,
             "chunk_id": "test_1_modelx_v1_p002_c001",
-            "page_content": "# Section 4 for test_1_modelx_v1  \nInformation 4",
+            "page_content": "title: Test_1 Model X | text:",
         },
         {
             "header_1": "Section 1 for test_2_modely_v2",
@@ -104,7 +104,7 @@ def expected_chunks():
             "page": 1,
             "chunk_index": 0,
             "chunk_id": "test_2_modely_v2_p001_c000",
-            "page_content": "# Section 1 for test_2_modely_v2  \nInformation 5",
+            "page_content": "title: Test_2 Model Y | text:",
         },
         {
             "header_1": "Section 2 for test_2_modely_v2",
@@ -115,7 +115,7 @@ def expected_chunks():
             "page": 1,
             "chunk_index": 1,
             "chunk_id": "test_2_modely_v2_p001_c001",
-            "page_content": "# Section 2 for test_2_modely_v2  \nInformation 6",
+            "page_content": "title: Test_2 Model Y | text:",
         },
     ]
     return expected
@@ -169,6 +169,27 @@ def test_splitter():
     assert sections[1].metadata["header_1"] == "Section 2"
     assert sections[0].page_content.startswith("# Section 1")
     assert sections[1].page_content.startswith("# Section 2")
+
+
+def test_add_title_to_chunk():
+    """Test that title and text format is correct for gemini embedder"""
+
+    chunk = {
+        "header_1": "Section 1 for test_1_modelx_v1",
+        "car_manufacturer": "Test_1",
+        "car_model": "Model X",
+        "brochure_id": "test_1_modelx_v1",
+        "version": 1,
+        "page": 1,
+        "chunk_index": 0,
+        "chunk_id": "test_1_modelx_v1_p001_c000",
+        "page_content": "# Section 1 for test_1_modelx_v1  \nInformation 1",
+    }
+
+    title_for_model = f"{chunk['car_manufacturer']} {chunk['car_model']}"
+    result = chunker.add_title_to_chunk(chunk["page_content"], title=title_for_model)
+
+    assert result.startswith("title: Test_1 Model X | text:")
 
 
 def test_create_chunks_multiple_brochures(
