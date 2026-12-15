@@ -5,8 +5,13 @@ import pandas as pd
 import pytest
 from langchain_core.embeddings import Embeddings
 
-from rag_system_car_brochures.ingestion.embedder import FaissIndex, GeminiEmbedder
+from rag_system_car_brochures.ingestion.embedder import (
+    BM25Index,
+    FaissIndex,
+    GeminiEmbedder,
+)
 from rag_system_car_brochures.retrieval.dense_retriever import DenseRetriever
+from rag_system_car_brochures.retrieval.sparse_retriever import BM25Retriever
 from rag_system_car_brochures.run_evaluation_pipeline import evaluate_queries
 
 # Pages retrieved for each question, with the best match first
@@ -210,6 +215,39 @@ def test_evaluate_queries_scores_dense_retriever(questions):
     question = questions.head(1).assign(relevant_pages="1")
 
     results, _, _ = evaluate_queries(question, [1, 2], dense_retriever)
+
+    assert results["retrieved_pages_@2"].tolist() == ["3;1"]
+    assert results["hit_@1"].tolist() == [0]
+    assert results["first_relevant_@2"].tolist() == [2]
+
+
+def test_evaluate_queries_scores_bm25_retriever(questions):
+    """Test that the chunks BM25Retriever returns can be scored"""
+    # Page 3 matches "how" and "high", page 1 only matches "high"
+    texts = [
+        "The roof is high enough for tall passengers.",
+        "Five seats with fabric trim.",
+        "How high is the car? It is 1675 mm high.",
+        "The boot holds 450 litres of luggage.",
+    ]
+    chunk_data = {
+        i: {
+            "metadata": {
+                "brochure_id": "toyota_corolla_v1",
+                "chunk_id": f"chunk_{i}",
+                "page": i + 1,
+            },
+            "page_content": text,
+        }
+        for i, text in enumerate(texts)
+    }
+    bm25_retriever = BM25Retriever(
+        BM25Index.from_chunks(chunk_data),
+        chunk_data,
+    )
+    question = questions.head(1).assign(relevant_pages="1")
+
+    results, _, _ = evaluate_queries(question, [1, 2], bm25_retriever)
 
     assert results["retrieved_pages_@2"].tolist() == ["3;1"]
     assert results["hit_@1"].tolist() == [0]
