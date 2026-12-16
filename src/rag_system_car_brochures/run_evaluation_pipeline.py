@@ -175,7 +175,10 @@ def run_evaluation_pipeline(
 
     print(f"loading test data from: {evaluation_dir}")
     test_data = pd.read_csv(evaluation_dir / "test_questions_for_retrieval.csv")
-    test_data = test_data[test_data["expected_behaviour"] == "answer"]
+    test_data = test_data[
+        (test_data["expected_behaviour"] == "answer")
+        & (test_data["brochure_id"] == brochures_to_load)
+    ]
 
     embedder_model = GoogleGenerativeAIEmbeddings(
         model="gemini-embedding-001",
