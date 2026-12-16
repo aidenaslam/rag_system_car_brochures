@@ -29,6 +29,9 @@ def save_chunks_json(document_chunks, output_path):
             "page_content": chunk.page_content,
         }
     # output_path = Path(output_dir, "chunk_data.json")
+    if output_path.exists():
+        print(f"File {output_path} already exists.")
+        return
     output_path.write_text(
         json.dumps(chunks_json, indent=4, ensure_ascii=False),
         encoding="utf-8",
@@ -116,6 +119,9 @@ class FaissIndex:
 
     def save(self, file_path: str | Path) -> None:
         """Save the FAISS index to the specified file path."""
+        if Path(file_path).exists():
+            print(f"Index at {file_path} exists.")
+            return
         faiss.write_index(self.index, str(file_path))
 
     def search(
@@ -249,4 +255,7 @@ class BM25Index:
         Args:
             file_path: Folder to save the index in. Created if it does not exist.
         """
+        if Path(file_path).exists():
+            print(f"Index at {file_path} exists.")
+            return
         self.index.save(str(file_path))

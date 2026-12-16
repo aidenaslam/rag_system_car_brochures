@@ -184,13 +184,34 @@ def test_evaluate_queries_returns_chunks_of_every_question(questions, retriever)
     assert retrieved_chunks["rank"].tolist() == [1, 2, 3, 1, 2, 3, 1, 2, 3]
 
 
-def test_evaluate_queries_gives_equal_scores_the_same_rank(questions):
-    """Test that chunks with equal scores share the better rank"""
+def test_evaluate_queries_ranks_chunks_in_the_order_returned(questions):
+    """Test that the rank follows the retriever's order, even when scores are equal"""
     retriever = FakeRetriever(RETRIEVED_PAGES, scores=(0.9, 0.9, 0.5))
 
     _, _, retrieved_chunks = evaluate_queries(questions.head(1), [3], retriever)
 
-    assert retrieved_chunks["rank"].tolist() == [1, 1, 3]
+    assert retrieved_chunks["metadata.page"].tolist() == [4, 8, 5]
+    assert retrieved_chunks["rank"].tolist() == [1, 2, 3]
+
+
+def test_evaluate_queries_scores_chunks_without_a_chunk_score(questions):
+    """Test that a retriever like HybridRetriever, which gives no scores, works"""
+
+    class FakeRetrieverWithoutScores(FakeRetriever):
+        def retrieve(self, user_query, k):
+            chunks = super().retrieve(user_query, k)
+            return [
+                {"metadata": chunk["metadata"], "page_content": chunk["page_content"]}
+                for chunk in chunks
+            ]
+
+    retriever = FakeRetrieverWithoutScores(RETRIEVED_PAGES)
+
+    results, _, retrieved_chunks = evaluate_queries(questions, [3], retriever)
+
+    assert results["hit_@3"].tolist() == [1, 1, 0]
+    assert retrieved_chunks["rank"].tolist() == [1, 2, 3, 1, 2, 3, 1, 2, 3]
+    assert retrieved_chunks["chunk_score"].isna().all()
 
 
 def test_evaluate_queries_scores_question_with_no_chunks_as_a_miss(questions):

@@ -2,6 +2,7 @@
 
 import os
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,7 @@ from rag_system_car_brochures.ingestion.embedder import (
     GeminiEmbedder,
 )
 from rag_system_car_brochures.retrieval.dense_retriever import DenseRetriever
+from rag_system_car_brochures.retrieval.hybrid_retriever import HybridRetriever
 from rag_system_car_brochures.retrieval.sparse_retriever import BM25Retriever
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +29,8 @@ def evaluate_queries(test_data, list_k, retriever):
         test_data: Test questions, with their relevant pages separated by ";". The
             scores are added to it as new columns.
         list_k: Values of k to score the retriever at.
-        retriever: Retriever to evaluate.
+        retriever: Retriever to evaluate. Its retrieve method must return the best
+            match first.
 
     Returns:
         A tuple of three DataFrames: the test questions with their scores at each k,
@@ -53,16 +56,12 @@ def evaluate_queries(test_data, list_k, retriever):
 
         # Retrieve once at the largest k. Smaller values of k use the first k rows.
         question_chunks_df = pd.json_normalize(retriever.retrieve(query, max_k))
-        if question_chunks_df.empty:
-            # No chunks matched, so the question is scored as a miss
-            question_chunks_df = pd.DataFrame(columns=cols_to_keep)
+        # Add any missing columns: hybrid has no chunk_score, and a question that
+        # matches no chunks has no columns at all
+        question_chunks_df = question_chunks_df.reindex(columns=cols_to_keep)
         question_chunks_df["question_id"] = row.question_id
-        question_chunks_df["rank"] = (
-            question_chunks_df["chunk_score"]
-            .rank(ascending=False, method="min")
-            .astype(int)
-        )
-        question_chunks_df = question_chunks_df[cols_to_keep]
+        # Retrievers return the best match first
+        question_chunks_df["rank"] = range(1, len(question_chunks_df) + 1)
         all_retrieved_chunks.append(question_chunks_df)
 
         # Score the query at each k
@@ -154,7 +153,9 @@ def save_evaluation_outputs(
     )
 
 
-def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_type):
+def run_evaluation_pipeline(
+    version_num, brochures_to_load, list_k, retrieval_type, run_id
+):
     """Evaluate the dense retriever and save the results.
 
     Args:
@@ -162,6 +163,7 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
         brochures_to_load: Brochure to evaluate, e.g. "byd_atto2dm-i_v3".
         list_k: Values of k to score the retriever at.
         retrieval_type: Type of retriever to use, e.g. "dense", "bm25", or "hybrid".
+        run_id: Identifier for the evaluation run, used in output file names.
     """
     print("running evaluation pipeline for brochures:", brochures_to_load)
     print(f"version: {version_num}")
@@ -169,10 +171,14 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
 
     evaluation_dir = Path(ROOT / f"retrieval_testing/{brochures_to_load}")
     retriever_dir = Path(ROOT / f"chunk_data/{version_num}/{brochures_to_load}")
+    output_dir = evaluation_dir / run_id
 
     print(f"loading test data from: {evaluation_dir}")
     test_data = pd.read_csv(evaluation_dir / "test_questions_for_retrieval.csv")
-    test_data = test_data[test_data["expected_behaviour"] == "answer"]
+    test_data = test_data[
+        (test_data["expected_behaviour"] == "answer")
+        & (test_data["brochure_id"] == brochures_to_load)
+    ]
 
     embedder_model = GoogleGenerativeAIEmbeddings(
         model="gemini-embedding-001",
@@ -209,15 +215,18 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
             "Check that the index exists."
         ) from error
 
+    dense_retriever = DenseRetriever(faiss_index, embedder_instance, chunks)
+    bm25_retriever = BM25Retriever(bm25_index, chunks)
+
     if retrieval_type == "dense":
-        run_name = f"dense_{version_num}"
-        retriever = DenseRetriever(faiss_index, embedder_instance, chunks)
+        retriever = dense_retriever
     elif retrieval_type == "bm25":
-        run_name = f"bm25_{version_num}"
-        retriever = BM25Retriever(bm25_index, chunks)
-    # elif retrieval_type == "hybrid":
-    #     run_name = f"hybrid_{version_num}"
-    #     #TODO implement hybrid retriever
+        retriever = bm25_retriever
+    elif retrieval_type == "hybrid":
+        # Each retriever must supply enough chunks to fill the largest k
+        retriever = HybridRetriever(
+            dense_retriever, bm25_retriever, k_per_retriever=max(list_k)
+        )
     else:
         raise ValueError(f"Unsupported retrieval type: {retrieval_type}")
 
@@ -226,10 +235,10 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
         test_data, list_k, retriever
     )
 
-    print(f"evaluation completed, saving outputs to: {evaluation_dir}")
+    print(f"evaluation completed, saving outputs to: {output_dir}")
     save_evaluation_outputs(
-        evaluation_dir,
-        run_name,
+        output_dir,
+        f"{retrieval_type}_{version_num}",
         test_data_results,
         metrics_df,
         retrieved_chunks_df,
@@ -237,22 +246,29 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
     print("evaluation completed successfully")
 
 
-def main(version_num, brochures_to_load, list_k, retrieval_type):
+def main(version_num, brochures_to_load, list_k, retrieval_type, run_id):
     """Main entry point for the evaluation process."""
     load_dotenv()
     if not os.getenv("GOOGLE_API_KEY"):
         raise RuntimeError("GOOGLE_API_KEY is not set")
-
-    run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_type)
+    run_evaluation_pipeline(
+        version_num,
+        brochures_to_load,
+        list_k,
+        retrieval_type,
+        run_id,
+    )
 
 
 if __name__ == "__main__":
+    run_id = datetime.now().strftime("%Y%m%d%H%M%S")
     # Replace with the desired version number
     version_num = "v3"
     # Replace with the desired brochures to load
     brochures_to_load = "byd_atto2dm-i_v3"
     # Replace with the desired list of k values for evaluation§
-    list_k = [1, 3, 5]
-    # retrieval_type can be set to "dense", "bm25"
-    retrieval_type = "bm25"
-    main(version_num, brochures_to_load, list_k, retrieval_type)
+    list_k = [1, 3, 5, 7, 10]
+    # retrieval_type can be set to "dense", "bm25" or "hybrid"
+    retrieval_types = ["bm25", "dense", "hybrid"]
+    for retrieval_type in retrieval_types:
+        main(version_num, brochures_to_load, list_k, retrieval_type, run_id)
