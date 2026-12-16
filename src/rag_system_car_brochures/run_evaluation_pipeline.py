@@ -2,6 +2,7 @@
 
 import os
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -152,7 +153,9 @@ def save_evaluation_outputs(
     )
 
 
-def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_type):
+def run_evaluation_pipeline(
+    version_num, brochures_to_load, list_k, retrieval_type, run_id
+):
     """Evaluate the dense retriever and save the results.
 
     Args:
@@ -160,6 +163,7 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
         brochures_to_load: Brochure to evaluate, e.g. "byd_atto2dm-i_v3".
         list_k: Values of k to score the retriever at.
         retrieval_type: Type of retriever to use, e.g. "dense", "bm25", or "hybrid".
+        run_id: Identifier for the evaluation run, used in output file names.
     """
     print("running evaluation pipeline for brochures:", brochures_to_load)
     print(f"version: {version_num}")
@@ -167,6 +171,7 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
 
     evaluation_dir = Path(ROOT / f"retrieval_testing/{brochures_to_load}")
     retriever_dir = Path(ROOT / f"chunk_data/{version_num}/{brochures_to_load}")
+    output_dir = evaluation_dir / run_id
 
     print(f"loading test data from: {evaluation_dir}")
     test_data = pd.read_csv(evaluation_dir / "test_questions_for_retrieval.csv")
@@ -227,9 +232,9 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
         test_data, list_k, retriever
     )
 
-    print(f"evaluation completed, saving outputs to: {evaluation_dir}")
+    print(f"evaluation completed, saving outputs to: {output_dir}")
     save_evaluation_outputs(
-        evaluation_dir,
+        output_dir,
         f"{retrieval_type}_{version_num}",
         test_data_results,
         metrics_df,
@@ -238,22 +243,29 @@ def run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_ty
     print("evaluation completed successfully")
 
 
-def main(version_num, brochures_to_load, list_k, retrieval_type):
+def main(version_num, brochures_to_load, list_k, retrieval_type, run_id):
     """Main entry point for the evaluation process."""
     load_dotenv()
     if not os.getenv("GOOGLE_API_KEY"):
         raise RuntimeError("GOOGLE_API_KEY is not set")
-
-    run_evaluation_pipeline(version_num, brochures_to_load, list_k, retrieval_type)
+    run_evaluation_pipeline(
+        version_num,
+        brochures_to_load,
+        list_k,
+        retrieval_type,
+        run_id,
+    )
 
 
 if __name__ == "__main__":
+    run_id = datetime.now().strftime("%Y%m%d%H%M%S")
     # Replace with the desired version number
     version_num = "v3"
     # Replace with the desired brochures to load
     brochures_to_load = "byd_atto2dm-i_v3"
     # Replace with the desired list of k values for evaluation§
-    list_k = [1, 3, 5]
+    list_k = [1, 3, 5, 7, 10]
     # retrieval_type can be set to "dense", "bm25" or "hybrid"
-    retrieval_type = "hybrid"
-    main(version_num, brochures_to_load, list_k, retrieval_type)
+    retrieval_types = ["bm25", "dense", "hybrid"]
+    for retrieval_type in retrieval_types:
+        main(version_num, brochures_to_load, list_k, retrieval_type, run_id)
