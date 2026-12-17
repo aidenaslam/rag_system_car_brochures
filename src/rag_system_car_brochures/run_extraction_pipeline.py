@@ -14,6 +14,30 @@ load_dotenv()
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def select_brochures(
+    manifest: pd.DataFrame, brochures_to_run: list[str] | str, version_dir: Path
+) -> pd.DataFrame:
+    """Select the brochures that still need extracting for a version.
+
+    Args:
+        manifest: Lookup table of brochures, with one row per brochure.
+        brochures_to_run: Either "all" or a list of brochure IDs.
+        version_dir: Output folder of the version. A brochure that already has a
+            folder in it is left out.
+
+    Returns:
+        The manifest rows of the brochures to extract.
+    """
+    if brochures_to_run != "all":
+        manifest = manifest[manifest["id"].isin(brochures_to_run)]
+
+    already_extracted = manifest["id"].map(lambda id_: (version_dir / id_).exists())
+    for brochure_id in manifest.loc[already_extracted, "id"]:
+        print(f"{version_dir.name} of {brochure_id} already exists. Skipping it.")
+
+    return manifest[~already_extracted]
+
+
 def run_extraction(version_num: str, brochures_to_run: list[str] | str) -> None:
     """Extract the specified brochures and save their pages as markdown files.
 
@@ -29,32 +53,24 @@ def run_extraction(version_num: str, brochures_to_run: list[str] | str) -> None:
         RuntimeError: If a page cannot be extracted. The remaining brochures are not
             processed.
     """
-    manifest = pd.read_csv(ROOT / "raw_data" / "manifest.csv")
-    if brochures_to_run != "all":
-        manifest = manifest[manifest["id"].isin(brochures_to_run)]
+    input_dir = ROOT / "raw_data"
+    version_dir = ROOT / "markdown_files" / version_num
 
-    print(f"Running extraction for {len(manifest)} brochure(s)")
+    manifest = pd.read_csv(input_dir / "manifest.csv")
+    brochures = select_brochures(manifest, brochures_to_run, version_dir)
+
+    print(f"Running extraction for {len(brochures)} brochure(s)")
     print(f"version_num: {version_num}")
 
-    input_dir = ROOT / "raw_data"
-    output_dir = ROOT / "markdown_files"
-
-    for row in manifest.itertuples(index=False):
+    for row in brochures.itertuples(index=False):
         print(f"Processing: {row.car_manufacturer} {row.car_model}")
-
-        markdown_output_dir = Path(output_dir, version_num, row.id)
-        if markdown_output_dir.exists():
-            print(
-                f"{version_num} of extraction for {row.id} already exists. Stopping execution."
-            )
-            continue
 
         pdf_dir = Path(input_dir, row.file_name)
         car_brochure = pymupdf.open(pdf_dir)
         markdown_files = data_extractor.extract_text_brochure(car_brochure, row)
 
         print("Writing markdown files")
-        data_extractor.write_pages(markdown_files, markdown_output_dir)
+        data_extractor.write_pages(markdown_files, version_dir / row.id)
     print("Extraction completed")
 
 

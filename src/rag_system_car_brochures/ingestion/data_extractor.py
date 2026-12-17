@@ -52,6 +52,31 @@ def write_pages(pages: dict[int, str], out_dir: Path) -> None:
         (out_dir / f"page_{page_num:03d}.md").write_text(text, encoding="utf-8")
 
 
+def get_page_text(
+    response: genai.types.GenerateContentResponse, brochure_id: str, page_num: int
+) -> str:
+    """Get the text of a page from the model's response.
+
+    Args:
+        response: Response of the model for a single page.
+        brochure_id: ID of the brochure, used in the error message.
+        page_num: Page number, used in the error message.
+
+    Returns:
+        The markdown text of the page.
+
+    Raises:
+        RuntimeError: If the model did not finish the page or returned no text.
+    """
+    finish_reason = response.candidates[0].finish_reason
+    if finish_reason != genai.types.FinishReason.STOP or response.text is None:
+        raise RuntimeError(
+            f"Extraction failed for {brochure_id} page {page_num}: "
+            f"finish reason {finish_reason}"
+        )
+    return response.text
+
+
 def extract_text_brochure(car_brochure: pymupdf.Document, row: Any) -> dict[int, str]:
     """Extract the text of each brochure page as markdown.
 
@@ -103,13 +128,6 @@ def extract_text_brochure(car_brochure: pymupdf.Document, row: Any) -> dict[int,
         )
 
         # Crash before anything is written if the page did not finish
-        finish_reason = response.candidates[0].finish_reason
-        if finish_reason != genai.types.FinishReason.STOP or response.text is None:
-            raise RuntimeError(
-                f"Extraction failed for {row.id} page {page_num}: "
-                f"finish reason {finish_reason}"
-            )
-
-        markdown_files[page_num] = response.text
+        markdown_files[page_num] = get_page_text(response, row.id, page_num)
 
     return markdown_files
